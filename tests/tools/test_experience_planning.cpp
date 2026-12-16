@@ -45,6 +45,7 @@
 #include <ompl/base/spaces/RealVectorStateSpace.h>
 #include <ompl/base/SpaceInformation.h>
 #include <ompl/geometric/SimpleSetup.h>
+#include <ompl/tools/lightning/DynamicTimeWarp.h>
 #include <ompl/tools/lightning/Lightning.h>
 #include <ompl/tools/thunder/Thunder.h>
 
@@ -161,6 +162,35 @@ BOOST_AUTO_TEST_CASE(LightningTest)
     ExperienceBasedPlannerTest<ot::Lightning, og::KPIECE1, og::KPIECE1>::runTest();
     ExperienceBasedPlannerTest<ot::Lightning, og::KPIECE1, og::RRTConnect>::runTest();
     ExperienceBasedPlannerTest<ot::Lightning, og::RRTConnect, og::KPIECE1>::runTest();
+}
+
+static og::PathGeometric makePath(const ob::SpaceInformationPtr &si, const std::vector<double> &values)
+{
+    og::PathGeometric path(si);
+    for (const double v : values)
+    {
+        ob::State *state = si->allocState();
+        state->as<ob::RealVectorStateSpace::StateType>()->values[0] = v;
+        path.append(state);
+        si->freeState(state);
+    }
+    return path;
+}
+
+BOOST_AUTO_TEST_CASE(DynamicTimeWarpReuse)
+{
+    auto space = std::make_shared<ob::RealVectorStateSpace>(1);
+    space->setBounds(0., 20.);
+    auto si = std::make_shared<ob::SpaceInformation>(space);
+
+    const auto three = makePath(si, {0., 1., 2.});
+    const auto one = makePath(si, {0.});
+    const auto seven = makePath(si, {0., 1.7, 3.4, 5.1, 6.8, 8.5, 10.2});
+
+    // A 4x4 table resized to 2x8 keeps its buffer, so stale interior values land on the border.
+    ot::DynamicTimeWarp reused(si);
+    reused.calcDTWDistance(three, three);
+    BOOST_CHECK_CLOSE(reused.calcDTWDistance(one, seven), ot::DynamicTimeWarp(si).calcDTWDistance(one, seven), 1e-9);
 }
 
 // TODO(HiroIshida): fix bug in thunder and unify the behavior with Lightning
