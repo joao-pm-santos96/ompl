@@ -39,6 +39,7 @@ build-dir = "build/{wheel_tag}"
 metadata.version.provider = "scikit_build_core.metadata.regex"
 metadata.version.input = "../CMakeLists.txt"
 metadata.version.regex = '''(?i)project\s*\(\s*\w+\s+VERSION\s+(?P<value>[\d.]+)'''
+metadata.version.result = "{value}+lumen.1"
 
 [tool.scikit-build.cmake]
 source-dir = ".."
